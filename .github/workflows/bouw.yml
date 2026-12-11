@@ -1,0 +1,93 @@
+# Bouwt Rust Kiosk automatisch bij elke wijziging op main, en zet de APK klaar
+# als "Release" zodat je hem rechtstreeks op de tablet kan downloaden.
+# Bij een pull request wordt alleen gebouwd en getest (geen release).
+name: Bouw Rust Kiosk
+
+on:
+  push:
+    branches: [ main, master]
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  bouw:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Java klaarzetten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle klaarzetten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android-licenties aanvaarden
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Je eigen sleutel klaarzetten (elke release dezelfde handtekening)
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          echo "$DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/rust.keystore"
+          test -s "$RUNNER_TEMP/rust.keystore" || { echo "::error::Het geheim DEBUG_KEYSTORE ontbreekt of is leeg"; exit 1; }
+          echo "RUST_KEYSTORE=$RUNNER_TEMP/rust.keystore" >> "$GITHUB_ENV"
+
+      - name: Bouwen
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        env:
+          # Versienummer in de app = buildnummer van GitHub
+          RUST_BUILD: ${{ github.run_number }}
+
+      - name: Handtekening controleren
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          verwacht=$(keytool -list -v -keystore "$RUST_KEYSTORE" -storepass android -alias androiddebugkey \
+            | grep -m1 "SHA256:" | sed 's/.*SHA256: *//; s/://g' | tr 'A-F' 'a-f')
+          echt=$("$BT/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk 2>/dev/null \
+            | grep -m1 "certificate SHA-256 digest" | sed 's/.*digest: *//')
+          echo "verwacht: $verwacht"
+          echo "in APK:   $echt"
+          if [ -z "$verwacht" ] || [ "$verwacht" != "$echt" ]; then
+            echo "::error::De APK is niet met je vaste sleutel getekend; hij zou niet over de vorige versie installeren"
+            exit 1
+          fi
+
+      # Bij een pull request: de test-APK als download bij de build (zonder release te maken)
+      - name: Test-APK bewaren (alleen pull request)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-kiosk-test-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: APK klaarzetten om te downloaden
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Rust Kiosk (build ${{ github.run_number }})
+          body: Open deze pagina op de tablet en tik hieronder op app-debug.apk om te downloaden en te installeren.
+          files: app/build/outputs/apk/debug/app-debug.apk
+
+      # Op jouw vraag: alleen de 10 nieuwste releases blijven staan (oudere APK's zijn toch niet meer nodig)
+      - name: Oude releases opruimen
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
+            --jq 'map(select(.tagName | startswith("build-"))) | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' \
+          | while read -r tag; do
+              echo "verwijder $tag"
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag -y
+            done

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home Assistant draait thuis zonder https (bv. http://192.168.0.22:8123).
+     Daarom mag de app gewone http gebruiken. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

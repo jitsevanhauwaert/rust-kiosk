@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Donkergroen zoals het Rust-scherm, zodat je bij het opstarten geen witte flits ziet. -->
+    <style name="Kiosk" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/rust_groen</item>
+        <item name="android:statusBarColor">@color/rust_groen</item>
+        <item name="android:navigationBarColor">@color/rust_groen</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <color name="rust_groen">#4A5C52</color>
+    <color name="rust_creme">#F4F1EA</color>
+    <color name="rust_goud">#E8B86D</color>
+</resources>
