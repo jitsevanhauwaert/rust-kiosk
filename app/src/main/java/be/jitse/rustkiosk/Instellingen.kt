@@ -42,6 +42,11 @@ class Instellingen(context: Context) {
         get() = prefs.getInt("gevoeligheid", 5)
         set(v) = prefs.edit().putInt("gevoeligheid", v.coerceIn(1, 10)).apply()
 
+    /** Na zoveel minuten zonder aanraking gaat het scherm vanzelf op "Uit". 0 = nooit. */
+    var slaapMinuten: Int
+        get() = prefs.getInt("slaap_minuten", 10)
+        set(v) = prefs.edit().putInt("slaap_minuten", v.coerceIn(0, 240)).apply()
+
     val volledigeUrl: String get() = haAdres + dashboard
 
     companion object {

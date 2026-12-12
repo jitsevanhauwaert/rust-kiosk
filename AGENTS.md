@@ -11,7 +11,10 @@ en toont het Rust-dashboard van Home Assistant. Zelfde stijl en werkwijze als de
 - Schermstand uit HA via de helper `input_select.tablet_scherm` (Aan / Uit / Nacht):
   - Uit = zwart (AMOLED-pixels uit), wakker bij aanraking of beweging (voorcamera).
   - Nacht = zwart, alleen wakker bij aanraking.
-- Meldt aan HA: `sensor.tablet_batterij`, `binary_sensor.tablet_laadt`, `binary_sensor.tablet_beweging`.
+- Scherm vanzelf op Uit na X minuten zonder aanraking (instelbaar, standaard 10, 0 = nooit).
+- Meldt aan HA via webhook `rust_kiosk_tablet` (batterij, laadt, beweging); HA-automatisering `rust_tablet_melding`
+  zet dat in helpers. Werkt met de token van de gewone gebruiker Muurscherm (geen beheerder nodig):
+  daarom `subscribe_entities` en webhook, geen `subscribe_trigger` of POST /api/states.
 - Instellingen op de tablet: 5× tikken linksboven (of 3 s ingedrukt houden).
 
 ## Harde regels

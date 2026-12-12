@@ -3,8 +3,9 @@
  *
  * - Luistert via de websocket van HA naar de helper "input_select.tablet_scherm"
  *   (Aan / Uit / Nacht). Verandert die in HA, dan volgt het scherm meteen.
- * - Meldt aan HA: de batterij (sensor.tablet_batterij), of de tablet laadt
- *   (binary_sensor.tablet_laadt) en of er beweging is (binary_sensor.tablet_beweging).
+ * - Meldt aan HA via de webhook "rust_kiosk_tablet": batterij, of de tablet laadt en of er
+ *   beweging is. Een automatisering in HA zet dat in helpers. Zo is geen beheerderstoken nodig:
+ *   de token van de gewone gebruiker "Muurscherm" volstaat.
  * - Als iemand het scherm wakker tikt, zet de app de helper in HA ook op "Aan".
  *
  * Valt de verbinding weg (wifi, HA herstart), dan probeert de app het vanzelf opnieuw.
@@ -95,22 +96,23 @@ class HaVerbinding(
             "auth_ok" -> {
                 wacht = 5_000L
                 bijStatus("Verbonden met HA")
-                val trigger = JSONObject().put("platform", "state").put("entity_id", instellingen.schermEntiteit)
-                ws.send(JSONObject().put("id", 1).put("type", "subscribe_trigger").put("trigger", trigger).toString())
-                leesHuidigeStand()
+                // subscribe_entities werkt ook voor gewone gebruikers (zoals "Muurscherm"), zonder beheerdersrechten.
+                // Eerst komt de huidige stand ("a"), daarna elke wijziging ("c").
+                val lijst = org.json.JSONArray().put(instellingen.schermEntiteit)
+                ws.send(JSONObject().put("id", 1).put("type", "subscribe_entities").put("entity_ids", lijst).toString())
+            }
+            "result" -> {
+                if (bericht.optInt("id") == 1 && !bericht.optBoolean("success", true)) {
+                    bijStatus("HA weigert: " + (bericht.optJSONObject("error")?.optString("message") ?: "onbekend"))
+                }
             }
             "event" -> {
-                val stand = bericht.optJSONObject("event")?.optJSONObject("variables")
-                    ?.optJSONObject("trigger")?.optJSONObject("to_state")?.optString("state")
+                val ev = bericht.optJSONObject("event") ?: return
+                val e = instellingen.schermEntiteit
+                val stand = ev.optJSONObject("a")?.optJSONObject(e)?.optString("s")
+                    ?: ev.optJSONObject("c")?.optJSONObject(e)?.optJSONObject("+")?.optString("s")
                 Scherm.van(stand)?.let { s -> hoofd.post { bijSchermStand(s) } }
             }
-        }
-    }
-
-    private fun leesHuidigeStand() {
-        rest("GET", "/api/states/${instellingen.schermEntiteit}", null) { antwoord ->
-            val stand = try { JSONObject(antwoord).optString("state") } catch (e: Exception) { null }
-            Scherm.van(stand)?.let { s -> hoofd.post { bijSchermStand(s) } }
         }
     }
 
@@ -120,21 +122,25 @@ class HaVerbinding(
         rest("POST", "/api/services/input_select/select_option", lijf)
     }
 
+    /*
+     * Batterij en beweging gaan naar een webhook in HA (rust_kiosk_tablet).
+     * Een webhook heeft geen beheerdersrechten nodig; een automatisering in HA
+     * zet de waarden in de helpers (batterij, laden, beweging).
+     */
     fun meldBatterij(procent: Int, laadt: Boolean) {
-        zetToestand("sensor.tablet_batterij", procent.toString(), JSONObject()
-            .put("unit_of_measurement", "%").put("device_class", "battery")
-            .put("state_class", "measurement").put("friendly_name", "Tablet batterij"))
-        zetToestand("binary_sensor.tablet_laadt", if (laadt) "on" else "off", JSONObject()
-            .put("device_class", "battery_charging").put("friendly_name", "Tablet laadt"))
+        webhook(JSONObject().put("batterij", procent).put("laadt", laadt))
     }
 
     fun meldBeweging(aan: Boolean) {
-        zetToestand("binary_sensor.tablet_beweging", if (aan) "on" else "off", JSONObject()
-            .put("device_class", "motion").put("friendly_name", "Tablet beweging"))
+        webhook(JSONObject().put("beweging", aan))
     }
 
-    private fun zetToestand(entiteit: String, toestand: String, kenmerken: JSONObject) {
-        rest("POST", "/api/states/$entiteit", JSONObject().put("state", toestand).put("attributes", kenmerken))
+    private fun webhook(lijf: JSONObject) {
+        val bouwer = try { Request.Builder().url(instellingen.haAdres + "/api/webhook/" + WEBHOOK) } catch (e: Exception) { return }
+        client.newCall(bouwer.post(lijf.toString().toRequestBody(json)).build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { Log.w(TAG, "webhook", e) }
+            override fun onResponse(call: Call, response: Response) { response.close() }
+        })
     }
 
     private fun rest(methode: String, pad: String, lijf: JSONObject?, klaar: ((String) -> Unit)? = null) {
@@ -150,5 +156,8 @@ class HaVerbinding(
         })
     }
 
-    companion object { private const val TAG = "RustKiosk" }
+    companion object {
+        private const val TAG = "RustKiosk"
+        const val WEBHOOK = "rust_kiosk_tablet"
+    }
 }

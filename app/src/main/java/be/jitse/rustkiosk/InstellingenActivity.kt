@@ -44,6 +44,10 @@ class InstellingenActivity : Activity() {
         }
 
         lijst.addView(titel("Rust Kiosk"))
+        lijst.addView(TextView(this).apply {
+            text = "Verbinding: " + MainActivity.laatsteStatus
+            setTextColor(Color.parseColor("#E8B86D")); textSize = 15f
+        })
         lijst.addView(label("Adres van Home Assistant (thuis)"))
         val adres = veld(inst.haAdres).also { lijst.addView(it) }
         lijst.addView(label("Pagina"))
@@ -70,6 +74,12 @@ class InstellingenActivity : Activity() {
         }
         lijst.addView(gev)
 
+        lijst.addView(label("Scherm uit na … minuten zonder aanraking (0 = nooit)"))
+        val slaap = EditText(this).apply {
+            setText(inst.slaapMinuten.toString()); setTextColor(creme); textSize = 17f; setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }.also { lijst.addView(it) }
+
         val bewaar = Button(this).apply {
             text = "Bewaren"
             setOnClickListener {
@@ -79,6 +89,7 @@ class InstellingenActivity : Activity() {
                 inst.schermEntiteit = entiteit.text.toString()
                 inst.beweging = bew.isChecked
                 inst.gevoeligheid = gev.progress + 1
+                inst.slaapMinuten = slaap.text.toString().toIntOrNull() ?: 10
                 gewijzigd = true
                 finish()
             }

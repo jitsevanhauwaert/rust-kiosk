@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var laatsteBatterij = -1
     private var laatsteLaden: Boolean? = null
     private var geladenUrl = ""
+    private var laatsteAanraking = SystemClock.elapsedRealtime()
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -142,6 +143,7 @@ class MainActivity : Activity() {
             }
         }
         ha = HaVerbinding(instellingen, { s -> zetStand(s, vanHa = true) }, { tekst ->
+            laatsteStatus = tekst
             hoofd.post { if (tekst.startsWith("Verbonden")) verbergMelding() else toonMelding(tekst) }
         })
 
@@ -152,6 +154,25 @@ class MainActivity : Activity() {
         ha.start()
         registerReceiver(batterijOntvanger, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         hoofd.postDelayed(batterijTik, 5 * 60_000L)
+        hoofd.postDelayed(slaapTik, 30_000L)
+    }
+
+    /** Elke aanraking telt als "iemand gebruikt het scherm". */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        laatsteAanraking = SystemClock.elapsedRealtime()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Scherm vanzelf op "Uit" na een tijd zonder aanraking (instelbaar, 0 = nooit). */
+    private val slaapTik = object : Runnable {
+        override fun run() {
+            val minuten = instellingen.slaapMinuten
+            if (stand == Scherm.AAN && minuten > 0 &&
+                SystemClock.elapsedRealtime() - laatsteAanraking > minuten * 60_000L) {
+                zetStand(Scherm.UIT, vanHa = false)
+            }
+            hoofd.postDelayed(this, 30_000L)
+        }
     }
 
     private val lang = Runnable { hoekTikken = 0; openInstellingen() }
@@ -195,6 +216,7 @@ class MainActivity : Activity() {
         stand = nieuw
         val lp = window.attributes
         if (nieuw == Scherm.AAN) {
+            laatsteAanraking = SystemClock.elapsedRealtime() // na wakker worden opnieuw beginnen tellen
             zwart.visibility = View.GONE
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             if (oud != Scherm.AAN) web.reload() // vers beeld na het wakker worden
@@ -259,6 +281,11 @@ class MainActivity : Activity() {
     @Deprecated("Terugknop: binnen het dashboard terug, nooit de app sluiten")
     override fun onBackPressed() {
         if (web.canGoBack()) web.goBack()
+    }
+
+    companion object {
+        /** Laatste verbindingsstatus, getoond in de instellingen. */
+        @Volatile var laatsteStatus = "Nog niet verbonden"
     }
 
     override fun onDestroy() {
