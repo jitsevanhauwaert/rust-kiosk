@@ -38,6 +38,8 @@ class Beweging(
     private var vorig: IntArray = IntArray(0)
     private var laatsteBeeld = 0L
     private var laatsteMelding = 0L
+    private var gestart = 0L
+    private var treffers = 0
     @Volatile private var actief = false
 
     fun magCamera(): Boolean =
@@ -65,6 +67,8 @@ class Beweging(
 
         actief = true
         vorig = IntArray(0)
+        gestart = SystemClock.elapsedRealtime()
+        treffers = 0
         val t = HandlerThread("beweging").also { it.start() }
         draad = t
         val h = Handler(t.looper)
@@ -82,11 +86,23 @@ class Beweging(
                 val buffer = vlak.buffer
                 val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
                 val nieuw = Bewegingsrekenaar.raster(bytes, beeld.width, beeld.height, vlak.rowStride)
+                // De eerste seconden na het starten regelt de camera zijn belichting bij
+                // en wordt het scherm net zwart: dan alleen kijken, nog niets melden.
+                if (nu - gestart < OPWARMEN_MS) {
+                    vorig = nieuw
+                    treffers = 0
+                    return@setOnImageAvailableListener
+                }
                 if (vorig.isNotEmpty() && Bewegingsrekenaar.isBeweging(vorig, nieuw, gevoeligheid())) {
-                    if (nu - laatsteMelding > 3000) {
+                    treffers++
+                    // Pas melden bij twee keer na elkaar beweging (± 1 seconde): geen valse meldingen door één flikkering.
+                    if (treffers >= 2 && nu - laatsteMelding > 3000) {
                         laatsteMelding = nu
+                        treffers = 0
                         bijBeweging()
                     }
+                } else {
+                    treffers = 0
                 }
                 vorig = nieuw
             } finally {
@@ -135,5 +151,9 @@ class Beweging(
         vorig = IntArray(0)
     }
 
-    companion object { private const val TAG = "RustKiosk" }
+    companion object {
+        private const val TAG = "RustKiosk"
+        /** Zolang na het starten wordt er niets gemeld (belichting en zwart scherm stabiliseren). */
+        const val OPWARMEN_MS = 6000L
+    }
 }

@@ -25,6 +25,15 @@ class BewegingsrekenaarTest {
         assertFalse(Bewegingsrekenaar.isBeweging(a, b, 1)) // weinig gevoelig: 30 % nodig
     }
 
+    @Test fun heelBeeldDonkererIsGeenBeweging() {
+        // Scherm gaat zwart of camera past belichting aan: alles evenredig donkerder.
+        val a = IntArray(768) { 80 + (it % 7) * 20 }
+        val b = IntArray(768) { (a[it] * 0.4).toInt() }
+        assertFalse(Bewegingsrekenaar.isBeweging(a, b, 10))
+        val c = IntArray(768) { (a[it] * 1.8).toInt().coerceAtMost(255) }
+        assertFalse(Bewegingsrekenaar.isBeweging(a, c, 7))
+    }
+
     @Test fun gevoeligheidLoopt() {
         assertEquals(0.30, Bewegingsrekenaar.drempel(1), 0.0001)
         assertEquals(0.02, Bewegingsrekenaar.drempel(10), 0.0001)

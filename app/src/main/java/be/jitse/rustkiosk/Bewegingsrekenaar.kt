@@ -23,11 +23,20 @@ object Bewegingsrekenaar {
         return 0.30 - (g - 1) * (0.28 / 9.0)
     }
 
-    /** Deel van de vakjes (0.0–1.0) dat duidelijk veranderd is. */
+    /**
+     * Deel van de vakjes (0.0–1.0) dat duidelijk veranderd is.
+     * Wordt het hele beeld even veel lichter of donkerder (camera past belichting aan,
+     * het scherm gaat zwart, een lamp gaat aan), dan telt dat NIET als beweging:
+     * die gemiddelde verschuiving wordt eerst van elk vakje afgetrokken.
+     */
     fun veranderd(vorig: IntArray, nieuw: IntArray): Double {
         if (vorig.isEmpty() || vorig.size != nieuw.size) return 0.0
+        val gemVorig = vorig.average()
+        val gemNieuw = nieuw.average()
+        // Verhouding gebruiken: donkerder beeld = alle vakjes evenredig donkerder.
+        val factor = if (gemNieuw > 1.0) gemVorig / gemNieuw else 1.0
         var teller = 0
-        for (i in vorig.indices) if (abs(vorig[i] - nieuw[i]) > VERSCHIL) teller++
+        for (i in vorig.indices) if (abs(vorig[i] - nieuw[i] * factor) > VERSCHIL) teller++
         return teller.toDouble() / vorig.size
     }
 
