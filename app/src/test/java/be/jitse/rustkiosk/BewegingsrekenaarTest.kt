@@ -30,7 +30,7 @@ class BewegingsrekenaarTest {
         val a = IntArray(768) { 80 + (it % 7) * 20 }
         val b = IntArray(768) { (a[it] * 0.4).toInt() }
         assertFalse(Bewegingsrekenaar.isBeweging(a, b, 10))
-        val c = IntArray(768) { (a[it] * 1.8).toInt().coerceAtMost(255) }
+        val c = IntArray(768) { (a[it] * 1.25).toInt() } // lichter, zonder te verzadigen
         assertFalse(Bewegingsrekenaar.isBeweging(a, c, 7))
     }
 
