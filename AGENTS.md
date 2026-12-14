@@ -15,7 +15,7 @@ en toont het Rust-dashboard van Home Assistant. Zelfde stijl en werkwijze als de
 - Meldt aan HA via webhook `rust_kiosk_tablet` (batterij, laadt, beweging); HA-automatisering `rust_tablet_melding`
   zet dat in helpers. Werkt met de token van de gewone gebruiker Muurscherm (geen beheerder nodig):
   daarom `subscribe_entities` en webhook, geen `subscribe_trigger` of POST /api/states.
-- Instellingen op de tablet: 5× tikken linksboven (of 3 s ingedrukt houden).
+- Instellingen op de tablet: 5× snel tikken linksboven (binnen 3 seconden).
 
 ## Harde regels
 - Nooit vastzitten: in de instellingen staan altijd knoppen naar Android-instellingen en ander startscherm.

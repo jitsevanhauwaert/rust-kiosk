@@ -8,7 +8,7 @@
  *     Nacht → helemaal zwart; alleen wakker bij aanraking (geen camera)
  *   Zwart in plaats van het scherm echt uitschakelen: zo kan de camera blijven kijken
  *   en spaart het toch het scherm (geen inbranden) en de batterij.
- * - Instellingen: tik 5 keer snel in de linkerbovenhoek, of hou die hoek 3 seconden ingedrukt.
+ * - Instellingen: tik 5 keer snel (binnen 3 seconden) in de linkerbovenhoek.
  * - Werkt ook als startscherm (HOME): kies "Rust Kiosk" als standaard-startscherm,
  *   dan opent de tablet er meteen in, ook na een herstart.
  */
@@ -116,15 +116,13 @@ class MainActivity : Activity() {
         // Onzichtbare hoek linksboven om de instellingen te openen.
         val hoek = View(this).apply {
             setOnTouchListener { _, e ->
-                when (e.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        val nu = SystemClock.elapsedRealtime()
-                        if (nu - eersteHoekTik > 3000) { hoekTikken = 0; eersteHoekTik = nu }
-                        hoekTikken++
-                        if (hoekTikken >= 5) { hoekTikken = 0; openInstellingen() }
-                        hoofd.postDelayed(lang, 3000)
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hoofd.removeCallbacks(lang)
+                // Alleen 5 snelle tikken tellen. Geen "lang indrukken": omdat de tik doorgaat naar
+                // het dashboard, krijgt deze hoek het loslaten niet te zien.
+                if (e.action == MotionEvent.ACTION_DOWN) {
+                    val nu = SystemClock.elapsedRealtime()
+                    if (nu - eersteHoekTik > 3000) { hoekTikken = 0; eersteHoekTik = nu }
+                    hoekTikken++
+                    if (hoekTikken >= 5) { hoekTikken = 0; openInstellingen() }
                 }
                 false // tik gaat ook gewoon door naar het dashboard
             }
@@ -174,8 +172,6 @@ class MainActivity : Activity() {
             hoofd.postDelayed(this, 30_000L)
         }
     }
-
-    private val lang = Runnable { hoekTikken = 0; openInstellingen() }
 
     private val batterijTik = object : Runnable {
         override fun run() {

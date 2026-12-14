@@ -1,7 +1,7 @@
 /*
  * InstellingenActivity.kt – eenvoudig instellingenscherm op de tablet zelf.
  *
- * Openen: tik 5 keer snel linksboven op het muurscherm (of hou die hoek 3 s ingedrukt).
+ * Openen: tik 5 keer snel linksboven op het muurscherm.
  * Hier vul je in: het adres van Home Assistant, welke pagina het toont, je token,
  * en of de camera het scherm mag wekken.
  */

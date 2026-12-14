@@ -2,7 +2,7 @@
  * Instellingen.kt – alle instellingen van Rust Kiosk, bewaard op de tablet zelf.
  *
  * Je past ze aan op de tablet: tik 5 keer snel in de linkerbovenhoek van het scherm
- * (of hou die hoek 3 seconden ingedrukt). Er staat niets geheims in de code:
+ * (binnen 3 seconden). Er staat niets geheims in de code:
  * de sleutel (token) van Home Assistant typ je zelf in op de tablet.
  */
 package be.jitse.rustkiosk
